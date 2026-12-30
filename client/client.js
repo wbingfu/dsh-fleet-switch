@@ -1,7 +1,9 @@
 /**
  * dsh-fleet-switch browser client.
  * Registers a `settings.section` panel + a `shell.overlay` dock/top-tabs layer.
- * Devices are added via Host API; remote Web UI is opened in an iframe.
+ * Devices are added via Host API; remote Web UI is opened in an iframe, defaulting to the
+ * local same-origin proxy (/dsh-fleet-switch/proxy/<id>/) so the remote needs nothing installed.
+ * The dock header has a collapse/expand button (» / «).
  */
 window.__ModuleLoader__.load({
   id: 'dsh-fleet-switch',
@@ -54,6 +56,7 @@ window.__ModuleLoader__.load({
       const iState = React.useState(false); const [insecure, setInsecure] = iState;
       const sState = React.useState(''); const [serveToken, setServeToken] = sState;
       const gState = React.useState({ enabled: false, host: '127.0.0.1', port: 33181 }); const [gateway, setGateway] = gState;
+      const pmState = React.useState(function () { try { return window.localStorage.getItem('dsh-fleet-switch.proxyMode') !== '0'; } catch (e) { return true; } }); const [proxyPref, setProxyPref] = pmState;
       function load() {
         get('state').then(function (p) { setRemotes(p.remotes || []); if (p.gateway) setGateway(p.gateway); }).catch(function (e) { setError(String(e.message || e)); });
       }
@@ -110,14 +113,20 @@ window.__ModuleLoader__.load({
             h('input', { style: styles.input, value: gateway.host, placeholder: '绑定地址（默认 127.0.0.1）', onChange: function (e) { setGateway({ ...gateway, host: e.target.value }); } }),
             h('input', { style: styles.input, value: String(gateway.port || 33181), placeholder: '端口', onChange: function (e) { setGateway({ ...gateway, port: Number(e.target.value) || 33181 }); } }),
             h('button', { style: styles.button, onClick: saveGateway }, '保存网关')),
-          h('div', { style: styles.hint }, '网关仅暴露只读会话接口并要求令牌；默认关闭，建议保持 127.0.0.1。')));
+          h('div', { style: styles.hint }, '网关仅暴露只读会话接口并要求令牌；默认关闭，建议保持 127.0.0.1。'),
+          h('label', { style: styles.hint }, h('input', { type: 'checkbox', checked: proxyPref, onChange: function (e) { setProxyPref(e.target.checked); try { window.localStorage.setItem('dsh-fleet-switch.proxyMode', e.target.checked ? '1' : '0'); } catch (err) {} } }), ' 通过本地同源代理打开远程界面（远程装插件并填令牌即可）')));
     }
 
     function Dock() {
       const cur = useStore();
+      const [refreshTick, setRefreshTick] = React.useState(0);
+      const [collapsed, setCollapsed] = React.useState(function () { try { return window.localStorage.getItem('dsh-fleet-switch.collapsed') === '1'; } catch (e) { return false; } });
+      const [proxyMode, setProxyMode] = React.useState(function () { try { return window.localStorage.getItem('dsh-fleet-switch.proxyMode') !== '0'; } catch (e) { return true; } });
+      React.useEffect(function () { get('state').then(function (p) { if (p && p.proxyBase !== undefined) { /* proxy supported */ } }); }, []);
       const s = React.useState([]); const [remotes, setRemotes] = s;
       const st = React.useState({}); const [statuses, setStatuses] = st;
       const wState = React.useState(220); const [width, setWidth] = wState;
+      const panelW = collapsed ? 40 : width;
       React.useEffect(function () {
         let alive = true;
         function load() { get('state').then(function (p) { if (!alive) return; const list = p.remotes || []; setRemotes(list); const probes = list.map(function (r) { return get('remote-live?id=' + encodeURIComponent(r.id)).then(function (x) { return { id: r.id, ok: true, payload: x }; }).catch(function () { return { id: r.id, ok: false }; }); }); Promise.all(probes).then(function (rs) { const next = {}; rs.forEach(function (x) { next[x.id] = x; }); if (alive) setStatuses(next); }); }).catch(function () {}); }
@@ -125,15 +134,19 @@ window.__ModuleLoader__.load({
       }, []);
       const frames = [];
       if (cur.open && cur.remote) {
-        frames.push(h('iframe', { key: cur.remote.origin, src: cur.remote.origin, title: cur.remote.name || cur.remote.origin, allow: 'clipboard-read; clipboard-write; fullscreen', style: { position: 'fixed', top: 0, left: 0, width: 'calc(100vw - ' + width + 'px)', height: '100vh', border: 0, zIndex: 1, background: '#fff' } }));
-        frames.push(h('button', { key: 'refresh', onClick: function () { setCurrent({ open: true, remote: { ...cur.remote } }); }, style: { position: 'fixed', top: 8, right: width + 12, zIndex: 5, ...styles.button } }, '刷新远程'));
+        const src = proxyMode ? (API.replace('/api', '') + '/proxy/' + encodeURIComponent(cur.remote.id) + '/') : cur.remote.origin;
+        frames.push(h('iframe', { key: cur.remote.origin + ':' + refreshTick, src: src, title: cur.remote.name || cur.remote.origin, allow: 'clipboard-read; clipboard-write; fullscreen', style: { position: 'fixed', top: 0, left: 0, width: 'calc(100vw - ' + panelW + 'px)', height: '100vh', border: 0, zIndex: 1, background: '#fff' } }));
+        frames.push(h('button', { key: 'refresh', onClick: function () { setRefreshTick(function (n) { return n + 1; }); }, style: { position: 'fixed', top: 8, right: panelW + 12, zIndex: 5, ...styles.button } }, '刷新远程'));
       }
       return h('div', null,
         frames,
-        h('div', { style: { position: 'fixed', top: 0, right: 0, width: width, height: '100vh', zIndex: 10, background: 'var(--dsw-alias-bg-primary, #101318)', borderLeft: '1px solid rgba(0,0,0,.15)', display: 'flex', flexDirection: 'column', padding: 8, gap: 8, boxSizing: 'border-box' } },
-          h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 600 } }, 'Fleet Switch',
-            h('button', { style: styles.button, onClick: function () { setCurrent({ open: false, remote: null }); } }, cur.open ? '返回本机' : '本机')),
-          h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6, overflowY: 'auto' } },
+        h('div', { style: { position: 'fixed', top: 0, right: 0, width: panelW, height: '100vh', zIndex: 10, background: 'var(--dsw-alias-bg-primary, #101318)', borderLeft: '1px solid rgba(0,0,0,.15)', display: 'flex', flexDirection: 'column', padding: collapsed ? 4 : 8, gap: 8, boxSizing: 'border-box', transition: 'width .15s' } },
+          h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 600 } },
+            collapsed ? null : h('span', null, 'Fleet Switch'),
+            h('div', { style: { display: 'flex', gap: 4 } },
+              h('button', { style: styles.button, title: '折叠/展开', onClick: function () { const v = !collapsed; setCollapsed(v); try { window.localStorage.setItem('dsh-fleet-switch.collapsed', v ? '1' : '0'); } catch (e) {} } }, collapsed ? '«' : '»'),
+              collapsed ? null : h('button', { style: styles.button, onClick: function () { setCurrent({ open: false, remote: null }); } }, cur.open ? '返回本机' : '本机'))),
+          collapsed ? null : h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6, overflowY: 'auto' } },
             h('button', { style: { ...styles.button, textAlign: 'left' }, onClick: function () { setCurrent({ open: false, remote: null }); } }, '本机'),
             remotes.map(function (r) {
               const stt = statuses[r.id];

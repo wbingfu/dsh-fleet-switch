@@ -5,10 +5,14 @@ Connect multiple DeepSeek Harness (DSH) instances and switch between them from o
 ## Features
 
 - Register remote DSH instances (http://host:port), probe online status and latency.
-- Right-side Fleet Switch dock with live busy/idle/offline indicators.
+- Right-side Fleet Switch dock with live busy/idle/offline indicators and a **collapse button** (`»`/`«`); collapsed dock stays as a 40px rail.
 - One-click switch to any remote instance's original DSH Web UI in an iframe, or back to the local UI.
-- Optional token-gated read-only session browsing across devices.
-- Optional token-gated remote restart.
+- **Same-origin remote proxy**: the local plugin serves the remote DSH UI under `/dsh-fleet-switch/proxy/<remoteId>/` and forwards HTTP + the `/api/remote.mux` WebSocket to the remote.
+  - No plugin install or extra configuration is needed on the remote side for the embedded UI — only the remote origin and its session token.
+  - Removes `X-Frame-Options` / CSP `frame-ancestors` barriers and keeps the remote session cookie on the local host, so the iframe is not blocked by cross-site cookie rules.
+  - The remote token is exchanged for a session cookie on the host; the browser never receives the remote token or remote cookie.
+- Optional token-gated read-only session browsing across devices (requires the Fleet Switch plugin on the remote).
+- Optional token-gated remote restart (requires the Fleet Switch plugin on the remote).
 - Optional read-only session gateway (disabled by default; loopback-only bind; requires the shared token).
 
 ## Install
@@ -19,24 +23,43 @@ From GitHub:
 
 Then restart dsh web. The plugin appears under Settings -> Fleet Switch and adds the right-side dock.
 
-Local development install from a checkout: run dsh plugin --profile web add link:/absolute/path/to/dsh-fleet-switch
+Local development install from a checkout: run `dsh plugin --profile web add link:/absolute/path/to/dsh-fleet-switch`
 
 ## Usage
 
 1. Open Settings -> Fleet Switch.
-2. Enter a remote DSH origin (e.g. http://192.168.2.67:3080), optional name/token, then Add & probe.
-3. Click a device card in the right dock to switch to its embedded Web UI; click Local to return.
-4. On the serving side, set a shared token under Local serving so other devices can read sessions or trigger restart.
+2. Enter a remote DSH origin (e.g. http://192.168.2.67:3080), remote session token (optional but usually required by DSH) and optional name, then Add & probe.
+3. Click a device card in the right dock to open its embedded Web UI; click Local / 本机 to return.
+4. Use the `»` / `«` button in the dock header to collapse or expand the sidebar.
+5. The embedded UI defaults to the local same-origin proxy. It can be turned off per browser under Settings -> Fleet Switch if direct iframe embedding is preferred.
+6. On the serving side, set a shared token under Local serving so remote Fleet Switch clients can read sessions or trigger restart.
+
+## How the proxy works
+
+- `GET /dsh-fleet-switch/proxy/<id>/...` is forwarded to the remote origin with the same path.
+- The host logs into the remote with `?token=<remote token>` once, keeps the returned `Set-Cookie` in memory, and attaches it upstream.
+- Response headers that block iframing (`X-Frame-Options`, `Content-Security-Policy`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Embedder-Policy`) are stripped; `Location` headers are rewritten to stay inside the proxy prefix.
+- `GET /dsh-fleet-switch/proxy/<id>/api/remote.mux` (WebSocket upgrade) is proxied with the same remote cookie, so the embedded DSH UI has full RPC functionality.
+- Paths inside the remote UI are relative to `<base href="./">`, so assets, plugin bundles and API/WebSocket URLs resolve under the proxy prefix without modifying the remote app.
+- Proxy sessions require the local DSH login (the normal local web auth); the proxy prefix is not an anonymous endpoint.
 
 ## Security model
 
 - Management POST APIs require loopback + same-origin.
 - Local read APIs accept loopback requests only.
-- Remote session tokens stay on the host (DSH_HOME/dsh-fleet-switch.json, mode 0600) and are sent as Authorization Bearer, never exposed to the browser or placed in query strings.
+- Remote session tokens stay on the host (DSH_HOME/dsh-fleet-switch.json, mode 0600) and are sent as Authorization Bearer or used server-side for the token login; they are never exposed to the browser or placed in query strings except the one-time server-side login to the remote.
 - External read endpoints require the configured serveToken; serving is disabled when no token is set.
 - Only http/https origins are accepted; TLS verification is on by default (opt-out per remote).
 - Session IDs are validated with a strict UUID pattern to prevent path traversal.
 - No shell interpolation for restarts; a generated Node relaunch script is used.
+- The proxy strips remote cookies from responses and keeps them in host memory; only the local DSH auth cookie is used between the browser and the proxy.
+
+## 中文说明
+
+- 本地装本插件即可：把远程 DSH 的地址和会话令牌填进来，插件通过本地同源代理直接内嵌远程原版界面，**远程不用装插件、不用额外配置**。
+- 同源代理会去掉禁止 iframe 的响应头并代为携带远程登录 Cookie，解决 `X-Frame-Options` 与跨站 Cookie 导致的白屏/无法登录问题。
+- 侧边栏右上角 `»` 是折叠按钮，折叠后只留 40px 窄条，再点 `«` 展开。
+- 远程会话读取/重启等增强能力仍需要远程也安装本插件并配置共享令牌。
 
 ## Compatibility
 
