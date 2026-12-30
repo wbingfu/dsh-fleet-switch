@@ -30,9 +30,9 @@ window.__ModuleLoader__.load({
     const styles = {
       panel: { display: 'flex', flexDirection: 'column', gap: 12, padding: 4 },
       row: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-      input: { border: '1px solid var(--dsw-alias-border-primary, #d0d7de)', background: 'var(--dsw-alias-bg-primary, #fff)', color: 'var(--dsw-alias-label-primary, #111)', borderRadius: 6, padding: '6px 8px', fontSize: 13, minWidth: 180 },
-      button: { border: '1px solid var(--dsw-alias-border-primary, #d0d7de)', background: 'var(--dsw-alias-bg-secondary, #f6f8fa)', color: 'var(--dsw-alias-label-primary, #111)', borderRadius: 6, padding: '6px 10px', fontSize: 13, cursor: 'pointer' },
-      card: { border: '1px solid var(--dsw-alias-border-primary, #d0d7de)', borderRadius: 8, padding: 10, display: 'flex', flexDirection: 'column', gap: 6 },
+      input: { border: '1px solid var(--dsw-alias-border-l2, #d0d7de)', background: 'var(--dsw-alias-bg-layer-2, #fff)', color: 'var(--dsw-alias-label-primary, #111)', borderRadius: 6, padding: '6px 8px', fontSize: 13, minWidth: 180 },
+      button: { border: '1px solid var(--dsw-alias-border-l2, #d0d7de)', background: 'var(--dsw-alias-bg-layer-3, #f6f8fa)', color: 'var(--dsw-alias-label-primary, #111)', borderRadius: 6, padding: '6px 10px', fontSize: 13, cursor: 'pointer' },
+      card: { border: '1px solid var(--dsw-alias-border-l2, #d0d7de)', borderRadius: 8, padding: 10, display: 'flex', flexDirection: 'column', gap: 6 },
       hint: { fontSize: 12, opacity: 0.75 },
       err: { color: '#dc2626', fontSize: 12 },
     };
@@ -46,6 +46,23 @@ window.__ModuleLoader__.load({
       return store.current;
     }
 
+    const appearance = { color: '', opacity: 0.9, listeners: [] };
+    try { appearance.color = window.localStorage.getItem('dsh-fleet-switch.bgColor') || ''; const o = Number(window.localStorage.getItem('dsh-fleet-switch.bgOpacity')); if (Number.isFinite(o) && o >= 0.15 && o <= 1) appearance.opacity = o; } catch (e) {}
+    function emitAppearance() { for (const fn of appearance.listeners) { try { fn(); } catch (e) {} } }
+    function setAppearance(patch) {
+      if ('color' in patch) appearance.color = patch.color || '';
+      if ('opacity' in patch) appearance.opacity = Math.min(1, Math.max(0.15, Number(patch.opacity) || 0.9));
+      try { window.localStorage.setItem('dsh-fleet-switch.bgColor', appearance.color); window.localStorage.setItem('dsh-fleet-switch.bgOpacity', String(appearance.opacity)); } catch (e) {}
+      emitAppearance();
+    }
+    function useAppearance() {
+      const s = React.useState(0);
+      React.useEffect(function () { const fn = function () { s[1](Date.now()); }; appearance.listeners.push(fn); return function () { appearance.listeners = appearance.listeners.filter(function (x) { return x !== fn; }); }; }, []);
+      return appearance;
+    }
+    function hexToRgba(hex, alpha) { const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim()); if (!m) return null; const n = parseInt(m[1], 16); return 'rgba(' + ((n >> 16) & 255) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255) + ', ' + alpha + ')'; }
+    function dockBackground(ap) { const pct = Math.round(ap.opacity * 100); if (ap.color) { const rgba = hexToRgba(ap.color, ap.opacity); if (rgba) return rgba; } return 'color-mix(in srgb, var(--dsw-alias-bg-layer-2, #ffffff) ' + pct + '%, transparent)'; }
+
     function FleetSettings() {
       const dState = React.useState([]); const [remotes, setRemotes] = dState;
       const eState = React.useState(''); const [error, setError] = eState;
@@ -57,10 +74,13 @@ window.__ModuleLoader__.load({
       const sState = React.useState(''); const [serveToken, setServeToken] = sState;
       const gState = React.useState({ enabled: false, host: '127.0.0.1', port: 33181 }); const [gateway, setGateway] = gState;
       const pmState = React.useState(function () { try { return window.localStorage.getItem('dsh-fleet-switch.proxyMode') !== '0'; } catch (e) { return true; } }); const [proxyPref, setProxyPref] = pmState;
+      const ap = useAppearance();
+      const uState = React.useState({ checked: false, checking: false, current: '', latest: '', hasUpdate: false, error: '', message: '', autoUpdate: false, updating: false, releaseUrl: '' });
+      const [updateInfo, setUpdateInfo] = uState;
       function load() {
         get('state').then(function (p) { setRemotes(p.remotes || []); if (p.gateway) setGateway(p.gateway); }).catch(function (e) { setError(String(e.message || e)); });
       }
-      React.useEffect(function () { load(); const t = setInterval(load, 10000); return function () { clearInterval(t); }; }, []);
+      React.useEffect(function () { load(); checkUpdate(); const t = setInterval(load, 10000); return function () { clearInterval(t); }; }, []);
       function add(e) {
         e.preventDefault(); if (!origin.trim()) { setError('请输入远程地址'); return; }
         setBusy(true); setError('');
@@ -78,6 +98,19 @@ window.__ModuleLoader__.load({
       }
       function saveGateway() {
         post('set-gateway', gateway).then(load).catch(function (err) { setError(String(err.message || err)); });
+      }
+      function checkUpdate() {
+        setUpdateInfo(function (u) { return { ...u, checking: true, error: '', message: '' }; });
+        get('update-check').then(function (p) { setUpdateInfo(function (u) { return { ...u, checked: true, checking: false, current: p.current, latest: p.latest, hasUpdate: p.hasUpdate, error: p.error || '', autoUpdate: p.autoUpdate === true, updating: p.updating === true, releaseUrl: p.releaseUrl || '' }; }); }).catch(function (e) { setUpdateInfo(function (u) { return { ...u, checking: false, checked: true, error: String(e.message || e) }; }); });
+      }
+      function applyUpdate() {
+        if (!window.confirm('更新插件到最新版本？更新完成后需要重启 dsh web 生效。')) return;
+        setUpdateInfo(function (u) { return { ...u, updating: true, message: '', error: '' }; });
+        post('update-apply', {}).then(function (p) { setUpdateInfo(function (u) { return { ...u, updating: false, message: p.message || '已更新', hasUpdate: false, latest: p.updatedTo || u.latest }; }); }).catch(function (e) { setUpdateInfo(function (u) { return { ...u, updating: false, error: String(e.message || e) }; }); });
+      }
+      function toggleAutoUpdate(v) {
+        setUpdateInfo(function (u) { return { ...u, autoUpdate: v }; });
+        post('set-auto-update', { enabled: v }).catch(function (e) { setUpdateInfo(function (u) { return { ...u, autoUpdate: !v, error: String(e.message || e) }; }); });
       }
       return h('div', { style: styles.panel },
         h('div', { style: { fontWeight: 600, fontSize: 15 } }, SECTION_LABEL),
@@ -114,7 +147,28 @@ window.__ModuleLoader__.load({
             h('input', { style: styles.input, value: String(gateway.port || 33181), placeholder: '端口', onChange: function (e) { setGateway({ ...gateway, port: Number(e.target.value) || 33181 }); } }),
             h('button', { style: styles.button, onClick: saveGateway }, '保存网关')),
           h('div', { style: styles.hint }, '网关仅暴露只读会话接口并要求令牌；默认关闭，建议保持 127.0.0.1。'),
-          h('label', { style: styles.hint }, h('input', { type: 'checkbox', checked: proxyPref, onChange: function (e) { setProxyPref(e.target.checked); try { window.localStorage.setItem('dsh-fleet-switch.proxyMode', e.target.checked ? '1' : '0'); } catch (err) {} } }), ' 通过本地同源代理打开远程界面（远程装插件并填令牌即可）')));
+          h('label', { style: styles.hint }, h('input', { type: 'checkbox', checked: proxyPref, onChange: function (e) { setProxyPref(e.target.checked); try { window.localStorage.setItem('dsh-fleet-switch.proxyMode', e.target.checked ? '1' : '0'); } catch (err) {} } }), ' 通过本地同源代理打开远程界面（远程装插件并填令牌即可）')),
+        h('div', { style: styles.card },
+          h('div', { style: { fontWeight: 600 } }, '侧栏外观'),
+          h('div', { style: styles.row },
+            h('label', { style: styles.hint }, '背景颜色'),
+            h('input', { type: 'color', value: ap.color || '#ffffff', onChange: function (e) { setAppearance({ color: e.target.value }); }, style: { width: 44, height: 28, padding: 0, border: '1px solid var(--dsw-alias-border-l2, #d0d7de)', borderRadius: 4, background: 'transparent' } }),
+            h('button', { style: styles.button, onClick: function () { setAppearance({ color: '' }); } }, '跟随主题')),
+          h('div', { style: styles.row },
+            h('label', { style: styles.hint }, '透明度'),
+            h('input', { type: 'range', min: 15, max: 100, value: Math.round(ap.opacity * 100), onChange: function (e) { setAppearance({ opacity: Number(e.target.value) / 100 }); }, style: { width: 160 } }),
+            h('span', { style: styles.hint }, String(Math.round(ap.opacity * 100)) + '%')),
+          h('div', { style: styles.hint }, ap.color ? '当前使用自定义颜色；点“跟随主题”恢复默认主题色。半透明时带背景模糊。' : '当前跟随 DSH 主题色（浅色主题为白色半透明）；可用左侧颜色选择器自定义并调节透明度。')),
+        h('div', { style: styles.card },
+          h('div', { style: { fontWeight: 600 } }, '插件更新'),
+          h('div', { style: styles.row },
+            h('span', { style: styles.hint }, '当前 v' + (updateInfo.current || '') + (updateInfo.checked ? (updateInfo.error ? ' · 检查失败' : (updateInfo.latest ? ' · 最新 v' + updateInfo.latest + (updateInfo.hasUpdate ? '（可更新）' : '（已是最新）') : '')) : '')),
+            h('button', { style: styles.button, disabled: updateInfo.checking || updateInfo.updating, onClick: checkUpdate }, updateInfo.checking ? '检查中…' : '检查更新'),
+            h('button', { style: styles.button, disabled: !updateInfo.hasUpdate || updateInfo.updating, onClick: applyUpdate }, updateInfo.updating ? '更新中…' : '立即更新')),
+          h('label', { style: styles.hint }, h('input', { type: 'checkbox', checked: !!updateInfo.autoUpdate, onChange: function (e) { toggleAutoUpdate(e.target.checked); } }), ' 自动更新（插件启动后自动检查并更新，重启 dsh web 生效）'),
+          updateInfo.message ? h('div', { style: { fontSize: 12, color: '#16a34a' } }, updateInfo.message) : null,
+          updateInfo.error ? h('div', { style: styles.err }, updateInfo.error) : null)
+      );
     }
 
     function Dock() {
@@ -128,6 +182,8 @@ window.__ModuleLoader__.load({
         } catch (e) { return 'expanded'; }
       });
       const proxyMode = (function () { try { return window.localStorage.getItem('dsh-fleet-switch.proxyMode') !== '0'; } catch (e) { return true; } })();
+      const ap = useAppearance();
+      const bg = dockBackground(ap);
       function setViewPersist(nextView) {
         setView(nextView);
         try {
@@ -145,14 +201,14 @@ window.__ModuleLoader__.load({
         function load() { get('state').then(function (p) { if (!alive) return; const list = p.remotes || []; setRemotes(list); const probes = list.map(function (r) { return get('remote-live?id=' + encodeURIComponent(r.id)).then(function (x) { return { id: r.id, ok: true, payload: x }; }).catch(function () { return { id: r.id, ok: false }; }); }); Promise.all(probes).then(function (rs) { const next = {}; rs.forEach(function (x) { next[x.id] = x; }); if (alive) setStatuses(next); }); }).catch(function () {}); }
         load(); const t = setInterval(load, 5000); return function () { alive = false; clearInterval(t); };
       }, []);
-      const smallBtn = { border: '1px solid var(--dsw-alias-border-primary, #d0d7de)', background: 'var(--dsw-alias-bg-secondary, #f6f8fa)', color: 'var(--dsw-alias-label-primary, #111)', borderRadius: 6, padding: '2px 6px', fontSize: 12, cursor: 'pointer', lineHeight: '18px' };
+      const smallBtn = { border: '1px solid var(--dsw-alias-border-l2, #d0d7de)', background: 'var(--dsw-alias-bg-layer-3, #f6f8fa)', color: 'var(--dsw-alias-label-primary, #111)', borderRadius: 6, padding: '2px 6px', fontSize: 12, cursor: 'pointer', lineHeight: '18px' };
       const frames = [];
       if (cur.open && cur.remote) {
         const src = proxyMode ? (API.replace('/api', '') + '/proxy/' + encodeURIComponent(cur.remote.id) + '/') : cur.remote.origin;
         frames.push(h('iframe', { key: cur.remote.origin + ':' + refreshTick, src: src, title: cur.remote.name || cur.remote.origin, allow: 'clipboard-read; clipboard-write; fullscreen', style: { position: 'fixed', top: 0, left: 0, width: 'calc(100vw - ' + panelW + 'px)', height: '100vh', border: 0, zIndex: 1, background: '#fff' } }));
       }
       if (!hidden) {
-        frames.push(h('div', { key: 'dock', style: { position: 'fixed', top: 0, right: 0, width: panelW, height: '100vh', zIndex: 10, background: 'var(--dsw-alias-bg-primary, #101318)', borderLeft: '1px solid rgba(0,0,0,.15)', display: 'flex', flexDirection: 'column', padding: collapsed ? 3 : 8, gap: 8, boxSizing: 'border-box', transition: 'width .15s' } },
+        frames.push(h('div', { key: 'dock', style: { position: 'fixed', top: 0, right: 0, width: panelW, height: '100vh', zIndex: 10, background: bg, backdropFilter: 'blur(14px) saturate(1.15)', WebkitBackdropFilter: 'blur(14px) saturate(1.15)', color: 'var(--dsw-alias-label-primary, #0f1115)', borderLeft: '1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12))', boxShadow: '-8px 0 24px rgba(0,0,0,0.08)', display: 'flex', flexDirection: 'column', padding: collapsed ? 3 : 8, gap: 8, boxSizing: 'border-box', transition: 'width .15s' } },
           collapsed
             ? h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 } },
                 h('button', { style: smallBtn, title: '展开', onClick: function () { setViewPersist('expanded'); } }, '«'),
@@ -176,7 +232,7 @@ window.__ModuleLoader__.load({
                   })))
         ));
       } else {
-        frames.push(h('button', { key: 'show', title: '显示 Fleet Switch 侧栏', onClick: function () { setViewPersist('expanded'); }, style: { position: 'fixed', right: 0, top: '40%', zIndex: 20, writingMode: 'vertical-rl', background: 'var(--dsw-alias-bg-primary, #101318)', color: 'var(--dsw-alias-label-primary, #111)', border: '1px solid var(--dsw-alias-border-primary, #d0d7de)', borderRight: 0, borderRadius: '8px 0 0 8px', padding: '10px 4px', fontSize: 11, letterSpacing: 1, cursor: 'pointer' } }, 'Fleet Switch'));
+        frames.push(h('button', { key: 'show', title: '显示 Fleet Switch 侧栏', onClick: function () { setViewPersist('expanded'); }, style: { position: 'fixed', right: 0, top: '40%', zIndex: 20, writingMode: 'vertical-rl', background: bg, backdropFilter: 'blur(14px) saturate(1.15)', WebkitBackdropFilter: 'blur(14px) saturate(1.15)', color: 'var(--dsw-alias-label-primary, #0f1115)', border: '1px solid var(--dsw-alias-border-l2, #d0d7de)', borderRight: 0, borderRadius: '8px 0 0 8px', padding: '10px 4px', fontSize: 11, letterSpacing: 1, cursor: 'pointer' } }, 'Fleet Switch'));
       }
       return h('div', null, frames);
     }

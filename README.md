@@ -7,6 +7,8 @@ Connect multiple DeepSeek Harness (DSH) instances and switch between them from o
 - Register remote DSH instances (http://host:port), probe online status and latency.
 - Right-side Fleet Switch dock with live busy/idle/offline indicators, a **collapse button** (`»`/`«`, 36px rail), and a **hide button** (`隐藏`) that removes the dock completely and leaves only a thin vertical `Fleet Switch` restore tab.
 - When a DSH Web UI is running embedded in an iframe (for example inside another Fleet Switch instance), its own Fleet Switch dock is hidden automatically so two docks never stack side by side.
+- **Appearance**: dock background color and opacity are configurable in Settings -> Fleet Switch (follows the DSH light/dark theme by default with a translucent blur; optional custom color via color picker and opacity slider).
+- **Plugin update**: Settings -> Fleet Switch -> 插件更新 can check GitHub releases (`wbingfu/dsh-fleet-switch`), show whether a newer version exists, and apply it with one click (git pull in a checkout, otherwise release tarball). Optional startup auto-update is available; restart dsh web afterwards to load the new version.
 - One-click switch to any remote instance's original DSH Web UI in an iframe, or back to the local UI.
 - **Same-origin remote proxy**: the local plugin serves the remote DSH UI under `/dsh-fleet-switch/proxy/<remoteId>/` and forwards HTTP + the `/api/remote.mux` WebSocket to the remote.
   - No plugin install or extra configuration is needed on the remote side for the embedded UI — only the remote origin and its session token.
@@ -34,6 +36,8 @@ Local development install from a checkout: run `dsh plugin --profile web add lin
 4. Use `»` / `«` to collapse or expand the sidebar, `隐藏` to hide it completely (restore from the vertical `Fleet Switch` tab on the right edge), and `⟳` to refresh the remote iframe.
 5. The embedded UI defaults to the local same-origin proxy. It can be turned off per browser under Settings -> Fleet Switch if direct iframe embedding is preferred.
 6. On the serving side, set a shared token under Local serving so remote Fleet Switch clients can read sessions or trigger restart.
+7. Customize the dock under Settings -> Fleet Switch -> 侧栏外观 (background color picker + opacity slider; 跟随主题 resets to the DSH theme color).
+8. Check or apply plugin updates under Settings -> Fleet Switch -> 插件更新; enable 自动更新 to auto-check/apply on plugin startup (restart dsh web to take effect).
 
 ## How the proxy works
 
@@ -62,6 +66,8 @@ Local development install from a checkout: run `dsh plugin --profile web add lin
 - 侧边栏右上角 `»` 折叠为 36px 窄条，`«` 展开；`隐藏` 可完全隐藏侧栏，只留右侧边缘的 `Fleet Switch` 小标签可点击恢复；`⟳` 刷新远程界面。
 - 当 DSH 页面本身被嵌在 iframe 里（如作为远程界面被另一个 Fleet Switch 打开）时，该页面的 Fleet Switch 侧栏会自动隐藏，避免出现两份并排的侧栏。
 - 远程会话读取/重启等增强能力仍需要远程也安装本插件并配置共享令牌。
+- 侧栏外观可在“设置 → Fleet Switch → 侧栏外观”里调整：默认跟随 DSH 浅色/深色主题半透明显示（带背景模糊），也可自定义背景颜色和透明度。
+- 插件更新：设置页“插件更新”支持检查 GitHub 最新版本、一键更新（git checkout 自动 pull，否则下载 release 包覆盖），并可勾选“自动更新”（启动后自动检查并更新，重启 dsh web 生效）。
 
 ## Compatibility
 
