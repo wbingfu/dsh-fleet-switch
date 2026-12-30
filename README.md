@@ -14,6 +14,7 @@ Connect multiple DeepSeek Harness (DSH) instances and switch between them from o
   - No plugin install or extra configuration is needed on the remote side for the embedded UI — only the remote origin and its session token.
   - Removes `X-Frame-Options` / CSP `frame-ancestors` barriers and keeps the remote session cookie on the local host, so the iframe is not blocked by cross-site cookie rules.
   - The remote token is exchanged for a session cookie on the host; the browser never receives the remote token or remote cookie.
+- **Current-device indicator**: when a remote is active, a slim blue banner at the top of the remote view shows `当前设备：<device name>` and its origin with a `返回本机` button; the selected device in the dock is highlighted in blue and tagged `当前`, and the dock header shows `当前：<name>`.
 - Performance: remote login cookies are warmed at plugin start / when a remote is added; opened remote iframes stay mounted (hidden) when switching back to Local, and preload on hover, so switches are instant after the first open; remote status probes are cached for 15s.
 - Optional token-gated read-only session browsing across devices (requires the Fleet Switch plugin on the remote).
 - Optional token-gated remote restart (requires the Fleet Switch plugin on the remote).
@@ -67,6 +68,7 @@ Local development install from a checkout: run `dsh plugin --profile web add lin
 - 同源代理会去掉禁止 iframe 的响应头并代为携带远程登录 Cookie，解决 `X-Frame-Options` 与跨站 Cookie 导致的白屏/无法登录问题。
 - 侧边栏右上角 `»` 折叠为 36px 窄条，`«` 展开；`隐藏` 可完全隐藏侧栏，只留右侧边缘的 `Fleet Switch` 小标签可点击恢复；`⟳` 刷新远程界面。
 - 当 DSH 页面本身被嵌在 iframe 里（如作为远程界面被另一个 Fleet Switch 打开）时，该页面的 Fleet Switch 侧栏会自动隐藏，避免出现两份并排的侧栏。
+- 当前设备提示：打开远程界面后顶部会显示一条蓝色提示条（`当前设备：名称 · 地址` + `返回本机`按钮），侧栏中当前设备按钮蓝色高亮并标注「当前」，侧栏标题下也显示「当前：名称」。
 - 性能：插件启动/添加远程时预登录远程会话 Cookie；打开过的远程 iframe 在切回本机后保持挂载（隐藏），重新切换秒开；鼠标移到远程按钮时提前加载；远程状态探测结果缓存 15 秒。
 - 远程会话读取/重启等增强能力仍需要远程也安装本插件并配置共享令牌。
 - 管理接口不再限制只能本机回环访问：DSH 绑定局域网地址（如 --host 192.168.1.44）时，只要浏览器通过 DSH 登录，检查更新/立即更新/添加远程等管理操作都能正常使用；POST 仍要求同源（Origin 与 Host 一致）。
