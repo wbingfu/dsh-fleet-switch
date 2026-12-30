@@ -14,6 +14,7 @@ Connect multiple DeepSeek Harness (DSH) instances and switch between them from o
   - No plugin install or extra configuration is needed on the remote side for the embedded UI — only the remote origin and its session token.
   - Removes `X-Frame-Options` / CSP `frame-ancestors` barriers and keeps the remote session cookie on the local host, so the iframe is not blocked by cross-site cookie rules.
   - The remote token is exchanged for a session cookie on the host; the browser never receives the remote token or remote cookie.
+- Performance: remote login cookies are warmed at plugin start / when a remote is added; opened remote iframes stay mounted (hidden) when switching back to Local, and preload on hover, so switches are instant after the first open; remote status probes are cached for 15s.
 - Optional token-gated read-only session browsing across devices (requires the Fleet Switch plugin on the remote).
 - Optional token-gated remote restart (requires the Fleet Switch plugin on the remote).
 - Optional read-only session gateway (disabled by default; loopback-only bind; requires the shared token).
@@ -65,6 +66,7 @@ Local development install from a checkout: run `dsh plugin --profile web add lin
 - 同源代理会去掉禁止 iframe 的响应头并代为携带远程登录 Cookie，解决 `X-Frame-Options` 与跨站 Cookie 导致的白屏/无法登录问题。
 - 侧边栏右上角 `»` 折叠为 36px 窄条，`«` 展开；`隐藏` 可完全隐藏侧栏，只留右侧边缘的 `Fleet Switch` 小标签可点击恢复；`⟳` 刷新远程界面。
 - 当 DSH 页面本身被嵌在 iframe 里（如作为远程界面被另一个 Fleet Switch 打开）时，该页面的 Fleet Switch 侧栏会自动隐藏，避免出现两份并排的侧栏。
+- 性能：插件启动/添加远程时预登录远程会话 Cookie；打开过的远程 iframe 在切回本机后保持挂载（隐藏），重新切换秒开；鼠标移到远程按钮时提前加载；远程状态探测结果缓存 15 秒。
 - 远程会话读取/重启等增强能力仍需要远程也安装本插件并配置共享令牌。
 - 侧栏外观可在“设置 → Fleet Switch → 侧栏外观”里调整：默认跟随 DSH 浅色/深色主题半透明显示（带背景模糊），也可自定义背景颜色和透明度。
 - 插件更新：设置页“插件更新”支持检查 GitHub 最新版本、一键更新（git checkout 自动 pull，否则下载 release 包覆盖），并可勾选“自动更新”（启动后自动检查并更新，重启 dsh web 生效）。
