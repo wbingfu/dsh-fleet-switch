@@ -104,9 +104,13 @@ window.__ModuleLoader__.load({
         get('update-check').then(function (p) { setUpdateInfo(function (u) { return { ...u, checked: true, checking: false, current: p.current, latest: p.latest, hasUpdate: p.hasUpdate, error: p.error || '', autoUpdate: p.autoUpdate === true, updating: p.updating === true, releaseUrl: p.releaseUrl || '' }; }); }).catch(function (e) { setUpdateInfo(function (u) { return { ...u, checking: false, checked: true, error: String(e.message || e) }; }); });
       }
       function applyUpdate() {
-        if (!window.confirm('更新插件到最新版本？更新完成后需要重启 dsh web 生效。')) return;
+        if (!window.confirm('更新插件到最新版本？更新完成后会自动热重载，无需重启 DSH。')) return;
         setUpdateInfo(function (u) { return { ...u, updating: true, message: '', error: '' }; });
         post('update-apply', {}).then(function (p) { setUpdateInfo(function (u) { return { ...u, updating: false, message: p.message || '已更新', hasUpdate: false, latest: p.updatedTo || u.latest }; }); }).catch(function (e) { setUpdateInfo(function (u) { return { ...u, updating: false, error: String(e.message || e) }; }); });
+      }
+      function hotReload() {
+        setUpdateInfo(function (u) { return { ...u, message: '正在热重载…', error: '' }; });
+        post('hot-reload', {}).then(function (p) { setUpdateInfo(function (u) { return { ...u, message: p.scheduled ? '已触发热重载（无需重启 DSH）' : ('热重载失败：' + (p.error || '未知')) }; }); }).catch(function (e) { setUpdateInfo(function (u) { return { ...u, error: String(e.message || e) }; }); });
       }
       function toggleAutoUpdate(v) {
         setUpdateInfo(function (u) { return { ...u, autoUpdate: v }; });
@@ -164,8 +168,9 @@ window.__ModuleLoader__.load({
           h('div', { style: styles.row },
             h('span', { style: styles.hint }, '当前 v' + (updateInfo.current || '') + (updateInfo.checked ? (updateInfo.error ? ' · 检查失败' : (updateInfo.latest ? ' · 最新 v' + updateInfo.latest + (updateInfo.hasUpdate ? '（可更新）' : '（已是最新）') : '')) : '')),
             h('button', { style: styles.button, disabled: updateInfo.checking || updateInfo.updating, onClick: checkUpdate }, updateInfo.checking ? '检查中…' : '检查更新'),
-            h('button', { style: styles.button, disabled: !updateInfo.hasUpdate || updateInfo.updating, onClick: applyUpdate }, updateInfo.updating ? '更新中…' : '立即更新')),
-          h('label', { style: styles.hint }, h('input', { type: 'checkbox', checked: !!updateInfo.autoUpdate, onChange: function (e) { toggleAutoUpdate(e.target.checked); } }), ' 自动更新（插件启动后自动检查并更新，重启 dsh web 生效）'),
+            h('button', { style: styles.button, disabled: !updateInfo.hasUpdate || updateInfo.updating, onClick: applyUpdate }, updateInfo.updating ? '更新中…' : '立即更新'),
+            h('button', { style: styles.button, onClick: hotReload }, '热重载')),
+          h('label', { style: styles.hint }, h('input', { type: 'checkbox', checked: !!updateInfo.autoUpdate, onChange: function (e) { toggleAutoUpdate(e.target.checked); } }), ' 自动更新（插件启动后自动检查并更新，自动热重载，无需重启 DSH）'),
           updateInfo.message ? h('div', { style: { fontSize: 12, color: '#16a34a' } }, updateInfo.message) : null,
           updateInfo.error ? h('div', { style: styles.err }, updateInfo.error) : null)
       );
