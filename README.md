@@ -5,7 +5,8 @@ Connect multiple DeepSeek Harness (DSH) instances and switch between them from o
 ## Features
 
 - Register remote DSH instances (http://host:port), probe online status and latency.
-- Right-side Fleet Switch dock with live busy/idle/offline indicators and a **collapse button** (`»`/`«`); collapsed dock stays as a 40px rail.
+- Right-side Fleet Switch dock with live busy/idle/offline indicators, a **collapse button** (`»`/`«`, 36px rail), and a **hide button** (`隐藏`) that removes the dock completely and leaves only a thin vertical `Fleet Switch` restore tab.
+- When a DSH Web UI is running embedded in an iframe (for example inside another Fleet Switch instance), its own Fleet Switch dock is hidden automatically so two docks never stack side by side.
 - One-click switch to any remote instance's original DSH Web UI in an iframe, or back to the local UI.
 - **Same-origin remote proxy**: the local plugin serves the remote DSH UI under `/dsh-fleet-switch/proxy/<remoteId>/` and forwards HTTP + the `/api/remote.mux` WebSocket to the remote.
   - No plugin install or extra configuration is needed on the remote side for the embedded UI — only the remote origin and its session token.
@@ -30,7 +31,7 @@ Local development install from a checkout: run `dsh plugin --profile web add lin
 1. Open Settings -> Fleet Switch.
 2. Enter a remote DSH origin (e.g. http://192.168.2.67:3080), remote session token (optional but usually required by DSH) and optional name, then Add & probe.
 3. Click a device card in the right dock to open its embedded Web UI; click Local / 本机 to return.
-4. Use the `»` / `«` button in the dock header to collapse or expand the sidebar.
+4. Use `»` / `«` to collapse or expand the sidebar, `隐藏` to hide it completely (restore from the vertical `Fleet Switch` tab on the right edge), and `⟳` to refresh the remote iframe.
 5. The embedded UI defaults to the local same-origin proxy. It can be turned off per browser under Settings -> Fleet Switch if direct iframe embedding is preferred.
 6. On the serving side, set a shared token under Local serving so remote Fleet Switch clients can read sessions or trigger restart.
 
@@ -58,7 +59,8 @@ Local development install from a checkout: run `dsh plugin --profile web add lin
 
 - 本地装本插件即可：把远程 DSH 的地址和会话令牌填进来，插件通过本地同源代理直接内嵌远程原版界面，**远程不用装插件、不用额外配置**。
 - 同源代理会去掉禁止 iframe 的响应头并代为携带远程登录 Cookie，解决 `X-Frame-Options` 与跨站 Cookie 导致的白屏/无法登录问题。
-- 侧边栏右上角 `»` 是折叠按钮，折叠后只留 40px 窄条，再点 `«` 展开。
+- 侧边栏右上角 `»` 折叠为 36px 窄条，`«` 展开；`隐藏` 可完全隐藏侧栏，只留右侧边缘的 `Fleet Switch` 小标签可点击恢复；`⟳` 刷新远程界面。
+- 当 DSH 页面本身被嵌在 iframe 里（如作为远程界面被另一个 Fleet Switch 打开）时，该页面的 Fleet Switch 侧栏会自动隐藏，避免出现两份并排的侧栏。
 - 远程会话读取/重启等增强能力仍需要远程也安装本插件并配置共享令牌。
 
 ## Compatibility

@@ -120,51 +120,78 @@ window.__ModuleLoader__.load({
     function Dock() {
       const cur = useStore();
       const [refreshTick, setRefreshTick] = React.useState(0);
-      const [collapsed, setCollapsed] = React.useState(function () { try { return window.localStorage.getItem('dsh-fleet-switch.collapsed') === '1'; } catch (e) { return false; } });
-      const [proxyMode, setProxyMode] = React.useState(function () { try { return window.localStorage.getItem('dsh-fleet-switch.proxyMode') !== '0'; } catch (e) { return true; } });
-      React.useEffect(function () { get('state').then(function (p) { if (p && p.proxyBase !== undefined) { /* proxy supported */ } }); }, []);
+      const [view, setView] = React.useState(function () {
+        try {
+          const v = window.localStorage.getItem('dsh-fleet-switch.view');
+          if (v === 'hidden' || v === 'collapsed' || v === 'expanded') return v;
+          return window.localStorage.getItem('dsh-fleet-switch.collapsed') === '1' ? 'collapsed' : 'expanded';
+        } catch (e) { return 'expanded'; }
+      });
+      const proxyMode = (function () { try { return window.localStorage.getItem('dsh-fleet-switch.proxyMode') !== '0'; } catch (e) { return true; } })();
+      function setViewPersist(nextView) {
+        setView(nextView);
+        try {
+          window.localStorage.setItem('dsh-fleet-switch.view', nextView);
+          window.localStorage.setItem('dsh-fleet-switch.collapsed', nextView === 'expanded' ? '0' : '1');
+        } catch (e) {}
+      }
       const s = React.useState([]); const [remotes, setRemotes] = s;
       const st = React.useState({}); const [statuses, setStatuses] = st;
-      const wState = React.useState(220); const [width, setWidth] = wState;
-      const panelW = collapsed ? 40 : width;
+      const collapsed = view === 'collapsed';
+      const hidden = view === 'hidden';
+      const panelW = hidden ? 0 : (collapsed ? 36 : 220);
       React.useEffect(function () {
         let alive = true;
         function load() { get('state').then(function (p) { if (!alive) return; const list = p.remotes || []; setRemotes(list); const probes = list.map(function (r) { return get('remote-live?id=' + encodeURIComponent(r.id)).then(function (x) { return { id: r.id, ok: true, payload: x }; }).catch(function () { return { id: r.id, ok: false }; }); }); Promise.all(probes).then(function (rs) { const next = {}; rs.forEach(function (x) { next[x.id] = x; }); if (alive) setStatuses(next); }); }).catch(function () {}); }
         load(); const t = setInterval(load, 5000); return function () { alive = false; clearInterval(t); };
       }, []);
+      const smallBtn = { border: '1px solid var(--dsw-alias-border-primary, #d0d7de)', background: 'var(--dsw-alias-bg-secondary, #f6f8fa)', color: 'var(--dsw-alias-label-primary, #111)', borderRadius: 6, padding: '2px 6px', fontSize: 12, cursor: 'pointer', lineHeight: '18px' };
       const frames = [];
       if (cur.open && cur.remote) {
         const src = proxyMode ? (API.replace('/api', '') + '/proxy/' + encodeURIComponent(cur.remote.id) + '/') : cur.remote.origin;
         frames.push(h('iframe', { key: cur.remote.origin + ':' + refreshTick, src: src, title: cur.remote.name || cur.remote.origin, allow: 'clipboard-read; clipboard-write; fullscreen', style: { position: 'fixed', top: 0, left: 0, width: 'calc(100vw - ' + panelW + 'px)', height: '100vh', border: 0, zIndex: 1, background: '#fff' } }));
-        frames.push(h('button', { key: 'refresh', onClick: function () { setRefreshTick(function (n) { return n + 1; }); }, style: { position: 'fixed', top: 8, right: panelW + 12, zIndex: 5, ...styles.button } }, '刷新远程'));
       }
-      return h('div', null,
-        frames,
-        h('div', { style: { position: 'fixed', top: 0, right: 0, width: panelW, height: '100vh', zIndex: 10, background: 'var(--dsw-alias-bg-primary, #101318)', borderLeft: '1px solid rgba(0,0,0,.15)', display: 'flex', flexDirection: 'column', padding: collapsed ? 4 : 8, gap: 8, boxSizing: 'border-box', transition: 'width .15s' } },
-          h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 600 } },
-            collapsed ? null : h('span', null, 'Fleet Switch'),
-            h('div', { style: { display: 'flex', gap: 4 } },
-              h('button', { style: styles.button, title: '折叠/展开', onClick: function () { const v = !collapsed; setCollapsed(v); try { window.localStorage.setItem('dsh-fleet-switch.collapsed', v ? '1' : '0'); } catch (e) {} } }, collapsed ? '«' : '»'),
-              collapsed ? null : h('button', { style: styles.button, onClick: function () { setCurrent({ open: false, remote: null }); } }, cur.open ? '返回本机' : '本机'))),
-          collapsed ? null : h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6, overflowY: 'auto' } },
-            h('button', { style: { ...styles.button, textAlign: 'left' }, onClick: function () { setCurrent({ open: false, remote: null }); } }, '本机'),
-            remotes.map(function (r) {
-              const stt = statuses[r.id];
-              const online = r.online !== false;
-              const busy = stt && stt.ok && stt.payload && stt.payload.busy;
-              return h('button', { key: r.id, style: { ...styles.button, textAlign: 'left', borderColor: cur.remote && cur.remote.id === r.id ? '#2563eb' : undefined }, onClick: function () { setCurrent({ open: true, remote: r }); } },
-                h('span', { style: { display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: !online ? '#9ca3af' : busy ? '#eab308' : '#22c55e', marginRight: 6 } }),
-                r.name || r.origin, busy ? ' · 运行中' : (online ? ' · 空闲' : ' · 离线'));
-            }))));
+      if (!hidden) {
+        frames.push(h('div', { key: 'dock', style: { position: 'fixed', top: 0, right: 0, width: panelW, height: '100vh', zIndex: 10, background: 'var(--dsw-alias-bg-primary, #101318)', borderLeft: '1px solid rgba(0,0,0,.15)', display: 'flex', flexDirection: 'column', padding: collapsed ? 3 : 8, gap: 8, boxSizing: 'border-box', transition: 'width .15s' } },
+          collapsed
+            ? h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 } },
+                h('button', { style: smallBtn, title: '展开', onClick: function () { setViewPersist('expanded'); } }, '«'),
+                cur.open ? h('button', { style: smallBtn, title: '刷新远程', onClick: function () { setRefreshTick(function (n) { return n + 1; }); } }, '⟳') : null)
+            : h('div', null,
+                h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 600, gap: 4 } },
+                  h('span', { style: { whiteSpace: 'nowrap' } }, 'Fleet Switch'),
+                  h('div', { style: { display: 'flex', gap: 4 } },
+                    cur.open ? h('button', { style: smallBtn, title: '刷新远程', onClick: function () { setRefreshTick(function (n) { return n + 1; }); } }, '⟳') : null,
+                    h('button', { style: smallBtn, title: '折叠', onClick: function () { setViewPersist('collapsed'); } }, '»'),
+                    h('button', { style: smallBtn, title: '隐藏侧栏', onClick: function () { setViewPersist('hidden'); } }, '隐藏'))),
+                h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6, overflowY: 'auto' } },
+                  h('button', { style: { ...styles.button, textAlign: 'left' }, onClick: function () { setCurrent({ open: false, remote: null }); } }, '本机'),
+                  remotes.map(function (r) {
+                    const stt = statuses[r.id];
+                    const online = r.online !== false;
+                    const busy = stt && stt.ok && stt.payload && stt.payload.busy;
+                    return h('button', { key: r.id, style: { ...styles.button, textAlign: 'left', borderColor: cur.remote && cur.remote.id === r.id ? '#2563eb' : undefined }, onClick: function () { setCurrent({ open: true, remote: r }); } },
+                      h('span', { style: { display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: !online ? '#9ca3af' : busy ? '#eab308' : '#22c55e', marginRight: 6 } }),
+                      r.name || r.origin, busy ? ' · 运行中' : (online ? ' · 空闲' : ' · 离线'));
+                  })))
+        ));
+      } else {
+        frames.push(h('button', { key: 'show', title: '显示 Fleet Switch 侧栏', onClick: function () { setViewPersist('expanded'); }, style: { position: 'fixed', right: 0, top: '40%', zIndex: 20, writingMode: 'vertical-rl', background: 'var(--dsw-alias-bg-primary, #101318)', color: 'var(--dsw-alias-label-primary, #111)', border: '1px solid var(--dsw-alias-border-primary, #d0d7de)', borderRight: 0, borderRadius: '8px 0 0 8px', padding: '10px 4px', fontSize: 11, letterSpacing: 1, cursor: 'pointer' } }, 'Fleet Switch'));
+      }
+      return h('div', null, frames);
     }
 
     function apply(ctx) {
       ctx.slots.inject('settings.section', function () {
         return ctx.slots.register({ name: 'settings.section', id: SECTION_ID, order: 31, label: function () { return SECTION_LABEL; } }, function () { return h(FleetSettings); });
       });
-      ctx.slots.inject('shell.overlay', function () {
-        return ctx.slots.register({ name: 'shell.overlay', id: 'fleet-switch-dock', order: 6, label: function () { return SECTION_LABEL; } }, function () { return h(Dock); });
-      });
+      let embedded = false;
+      try { embedded = window.self !== window.top; } catch (e) { embedded = true; }
+      if (!embedded) {
+        ctx.slots.inject('shell.overlay', function () {
+          return ctx.slots.register({ name: 'shell.overlay', id: 'fleet-switch-dock', order: 6, label: function () { return SECTION_LABEL; } }, function () { return h(Dock); });
+        });
+      }
     }
     return { name: 'dsh-fleet-switch', inject: ['slots'], apply };
   },
