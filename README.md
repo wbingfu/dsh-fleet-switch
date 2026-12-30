@@ -9,6 +9,7 @@ Connect multiple DeepSeek Harness (DSH) instances and switch between them from o
 - When a DSH Web UI is running embedded in an iframe (for example inside another Fleet Switch instance), its own Fleet Switch dock is hidden automatically so two docks never stack side by side.
 - **Appearance**: dock width (default 176px, slider 150–280px), background color and opacity are configurable in Settings -> Fleet Switch (follows the DSH light/dark theme by default with a translucent blur; optional custom color via color picker and opacity slider).
 - **Plugin update**: Settings -> Fleet Switch -> 插件更新 can check GitHub releases (`wbingfu/dsh-fleet-switch`), show whether a newer version exists, and apply it with one click (git pull in a checkout, otherwise release tarball). Optional startup auto-update is available. After applying an update the plugin hot-reloads itself in-process (clears the loader ESM cache, disposes and recreates its loader fiber) and refreshes the client module rev, so no DSH restart is normally required; refresh the page if the UI does not update automatically. A manual `热重载` button is also provided, and if hot reload is unavailable the message falls back to asking for a restart.
+- **Upgrading from < v0.4.0**: hot reload needs the running host to be v0.4.0 or newer. If the files were updated on disk while the running host is still v0.3.x, that old host has no `/api/hot-reload` endpoint. Restart `dsh web` once, or disable and re-enable the Fleet Switch bundle in the DSH plugin manager (this loads the new host module from disk). The settings page shows a warning and disables `热重载` in that situation. Update checks now try Node `fetch` first (honoring `NODE_USE_ENV_PROXY` / proxy env) and fall back to direct HTTPS, and display the concrete error reason.
 - One-click switch to any remote instance's original DSH Web UI in an iframe, or back to the local UI.
 - **Same-origin remote proxy**: the local plugin serves the remote DSH UI under `/dsh-fleet-switch/proxy/<remoteId>/` and forwards HTTP + the `/api/remote.mux` WebSocket to the remote.
   - No plugin install or extra configuration is needed on the remote side for the embedded UI — only the remote origin and its session token.
@@ -74,6 +75,8 @@ Local development install from a checkout: run `dsh plugin --profile web add lin
 - 管理接口不再限制只能本机回环访问：DSH 绑定局域网地址（如 --host 192.168.1.44）时，只要浏览器通过 DSH 登录，检查更新/立即更新/添加远程等管理操作都能正常使用；POST 仍要求同源（Origin 与 Host 一致）。
 - 侧栏外观可在“设置 → Fleet Switch → 侧栏外观”里调整：展开宽度默认 176px（可在 150–280px 间拖动调节），背景默认跟随 DSH 主题半透明显示（带背景模糊），也可自定义背景颜色和透明度。
 - 插件更新：设置页“插件更新”支持检查 GitHub 最新版本、一键更新（git checkout 自动 pull，否则下载 release 包覆盖），并可勾选“自动更新”（启动后自动检查并更新）。更新完成后插件会自动热重载（清 ESM 缓存 + 销毁并重建自身 fiber + 刷新前端 bundle rev），无需重启 DSH；若热重载不可用会提示重启。设置页还有“热重载”按钮可手动触发。
+- 从 v0.4.0 之前的宿主升级：热重载接口从 v0.4.0 才有。如果只是磁盘文件升级了而运行中的宿主仍是 v0.3.x，需要先重启一次 dsh web，或在 DSH 插件管理里把 Fleet Switch 关闭再开启一次，让宿主加载新版本；之后更新都能自动热重载。设置页在宿主版本低于 v0.4.0 时会显示黄色提示并禁用“热重载”按钮。
+- 检查更新现在优先用 Node 内置 fetch（支持 NODE_USE_ENV_PROXY/代理环境变量），失败再回退直连 HTTPS，并在界面显示具体失败原因（不再只显示 HTTP error）。
 
 ## Compatibility
 

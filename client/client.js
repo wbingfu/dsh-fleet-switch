@@ -14,18 +14,22 @@ window.__ModuleLoader__.load({
     const SECTION_ID = 'fleet-switch';
     const SECTION_LABEL = 'Fleet Switch';
 
-    function get(path) {
-      return fetch(API + '/' + path).then(function (r) { return r.json().catch(function () { return null; }); }).then(function (p) {
-        if (!p || p.ok !== true) throw new Error((p && p.error) ? p.error : 'HTTP error');
-        return p;
+    function requestJson(path, init) {
+      return fetch(API + '/' + path, init).then(function (r) {
+        return r.text().then(function (text) {
+          let p = null;
+          try { p = text ? JSON.parse(text) : null; } catch (e) {}
+          if (!r.ok || !p || p.ok !== true) {
+            if (p && p.error) throw new Error(String(p.error));
+            if (r.status === 404) throw new Error('HTTP 404（接口不存在；宿主插件版本可能低于 v0.4.0，请重启 dsh web 或切换插件启用状态一次）');
+            throw new Error('HTTP ' + r.status + (text ? ' · ' + String(text).slice(0, 120) : ''));
+          }
+          return p;
+        });
       });
     }
-    function post(action, body) {
-      return fetch(API + '/' + action, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }).then(function (r) { return r.json().catch(function () { return null; }); }).then(function (p) {
-        if (!p || p.ok !== true) throw new Error((p && p.error) ? p.error : 'HTTP error');
-        return p;
-      });
-    }
+    function get(path) { return requestJson(path); }
+    function post(action, body) { return requestJson(action, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) }); }
 
     const styles = {
       panel: { display: 'flex', flexDirection: 'column', gap: 12, padding: 4 },
@@ -63,6 +67,7 @@ window.__ModuleLoader__.load({
     }
     function hexToRgba(hex, alpha) { const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim()); if (!m) return null; const n = parseInt(m[1], 16); return 'rgba(' + ((n >> 16) & 255) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255) + ', ' + alpha + ')'; }
     function dockBackground(ap) { const pct = Math.round(ap.opacity * 100); if (ap.color) { const rgba = hexToRgba(ap.color, ap.opacity); if (rgba) return rgba; } return 'color-mix(in srgb, var(--dsw-alias-bg-layer-2, #ffffff) ' + pct + '%, transparent)'; }
+    function versionLess(a, b) { const x = String(a || '').split(/[.-]/).map(function (n) { return parseInt(n, 10) || 0; }); const y = String(b || '').split(/[.-]/).map(function (n) { return parseInt(n, 10) || 0; }); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d !== 0) return d < 0; } return false; }
 
     function FleetSettings() {
       const dState = React.useState([]); const [remotes, setRemotes] = dState;
@@ -78,6 +83,7 @@ window.__ModuleLoader__.load({
       const ap = useAppearance();
       const uState = React.useState({ checked: false, checking: false, current: '', latest: '', hasUpdate: false, error: '', message: '', autoUpdate: false, updating: false, releaseUrl: '' });
       const [updateInfo, setUpdateInfo] = uState;
+      const hostOld = !!(updateInfo.current && versionLess(updateInfo.current, '0.4.0'));
       function load() {
         get('state').then(function (p) { setRemotes(p.remotes || []); if (p.gateway) setGateway(p.gateway); }).catch(function (e) { setError(String(e.message || e)); });
       }
@@ -171,11 +177,12 @@ window.__ModuleLoader__.load({
         h('div', { style: styles.card },
           h('div', { style: { fontWeight: 600 } }, '插件更新'),
           h('div', { style: styles.row },
-            h('span', { style: styles.hint }, '当前 v' + (updateInfo.current || '') + (updateInfo.checked ? (updateInfo.error ? ' · 检查失败' : (updateInfo.latest ? ' · 最新 v' + updateInfo.latest + (updateInfo.hasUpdate ? '（可更新）' : '（已是最新）') : '')) : '')),
+            h('span', { style: styles.hint }, '当前 v' + (updateInfo.current || '') + (updateInfo.checked ? (updateInfo.error ? ' · 检查失败：' + updateInfo.error : (updateInfo.latest ? ' · 最新 v' + updateInfo.latest + (updateInfo.hasUpdate ? '（可更新）' : '（已是最新）') : '')) : '')),
             h('button', { style: styles.button, disabled: updateInfo.checking || updateInfo.updating, onClick: checkUpdate }, updateInfo.checking ? '检查中…' : '检查更新'),
             h('button', { style: styles.button, disabled: !updateInfo.hasUpdate || updateInfo.updating, onClick: applyUpdate }, updateInfo.updating ? '更新中…' : '立即更新'),
-            h('button', { style: styles.button, onClick: hotReload }, '热重载')),
+            h('button', { style: styles.button, disabled: hostOld || updateInfo.updating, title: hostOld ? '当前宿主版本过旧，没有热重载接口' : '热重载插件', onClick: hotReload }, '热重载')),
           h('label', { style: styles.hint }, h('input', { type: 'checkbox', checked: !!updateInfo.autoUpdate, onChange: function (e) { toggleAutoUpdate(e.target.checked); } }), ' 自动更新（插件启动后自动检查并更新，自动热重载，无需重启 DSH）'),
+          hostOld ? h('div', { style: { fontSize: 12, color: '#b45309' } }, '当前宿主 v' + updateInfo.current + ' 低于 v0.4.0：请重启一次 dsh web，或在 DSH 插件管理里把 Fleet Switch 关闭再开启一次，让宿主加载磁盘上的新版本；之后更新即可自动热重载。') : null,
           updateInfo.message ? h('div', { style: { fontSize: 12, color: '#16a34a' } }, updateInfo.message) : null,
           updateInfo.error ? h('div', { style: styles.err }, updateInfo.error) : null)
       );
