@@ -5,3 +5,8 @@ dsh-fleet-switch-restart-*.mjs
 
 # dev-only mirror for super-injector preflight
 lib/client.js
+
+# Android build output
+android/build/
+android/*.apk
+android/*.idsig

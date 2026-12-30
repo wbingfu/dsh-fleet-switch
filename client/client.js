@@ -196,7 +196,8 @@ window.__ModuleLoader__.load({
         try {
           const v = window.localStorage.getItem('dsh-fleet-switch.view');
           if (v === 'hidden' || v === 'collapsed' || v === 'expanded') return v;
-          return window.localStorage.getItem('dsh-fleet-switch.collapsed') === '1' ? 'collapsed' : 'expanded';
+          if (window.localStorage.getItem('dsh-fleet-switch.collapsed') === '1') return 'collapsed';
+          return window.innerWidth < 720 ? 'collapsed' : 'expanded';
         } catch (e) { return 'expanded'; }
       });
       const proxyMode = (function () { try { return window.localStorage.getItem('dsh-fleet-switch.proxyMode') !== '0'; } catch (e) { return true; } })();
@@ -246,9 +247,18 @@ window.__ModuleLoader__.load({
       if (!hidden) {
         frames.push(h('div', { key: 'dock', style: { position: 'fixed', top: 0, right: 0, width: panelW, height: '100vh', zIndex: 10, background: bg, backdropFilter: 'blur(14px) saturate(1.15)', WebkitBackdropFilter: 'blur(14px) saturate(1.15)', color: 'var(--dsw-alias-label-primary, #0f1115)', borderLeft: '1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12))', boxShadow: '-8px 0 24px rgba(0,0,0,0.08)', display: 'flex', flexDirection: 'column', padding: collapsed ? 3 : 8, gap: 8, boxSizing: 'border-box', transition: 'width .15s' } },
           collapsed
-            ? h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 } },
+            ? h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, flex: '1 1 auto', minHeight: 0, overflowY: 'auto' } },
                 h('button', { style: smallBtn, title: '展开', onClick: function () { setViewPersist('expanded'); } }, '«'),
-                cur.open ? h('button', { style: smallBtn, title: '刷新远程', onClick: refreshCurrent }, '⟳') : null)
+                cur.open ? h('button', { style: smallBtn, title: '刷新远程', onClick: refreshCurrent }, '⟳') : null,
+                h('button', { title: '本机' + (!cur.open ? ' · 当前' : ''), style: { ...smallBtn, width: '100%', padding: '3px 0', fontSize: 11, fontWeight: !cur.open ? 700 : 400, background: !cur.open ? '#2563eb' : undefined, color: !cur.open ? '#fff' : undefined }, onClick: function () { setCurrent({ open: false, remote: null }); } }, '本机'),
+                remotes.map(function (r) {
+                  const isCur = !!(cur.open && cur.remote && cur.remote.id === r.id);
+                  const label = Array.from(String(r.name || r.origin)).slice(0, 2).join('');
+                  const stt = statuses[r.id];
+                  const online = r.online !== false;
+                  const busy = stt && stt.ok && stt.payload && stt.payload.busy;
+                  return h('button', { key: r.id, title: (r.name || r.origin) + (isCur ? ' · 当前' : '') + (busy ? ' · 运行中' : (online ? ' · 空闲' : ' · 离线')), style: { ...smallBtn, width: '100%', padding: '3px 0', fontSize: 11, fontWeight: isCur ? 700 : 400, background: isCur ? '#2563eb' : undefined, color: isCur ? '#fff' : undefined, borderColor: !online ? '#9ca3af' : undefined }, onClick: function () { addOpened(r); setCurrent({ open: true, remote: r }); }, onMouseEnter: function () { addOpened(r); } }, label);
+                }))
             : h('div', null,
                 h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 600, gap: 4, minWidth: 0 } },
                   h('span', { style: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, fontSize: 12 } }, 'Fleet Switch'),
