@@ -46,13 +46,14 @@ window.__ModuleLoader__.load({
       return store.current;
     }
 
-    const appearance = { color: '', opacity: 0.9, listeners: [] };
-    try { appearance.color = window.localStorage.getItem('dsh-fleet-switch.bgColor') || ''; const o = Number(window.localStorage.getItem('dsh-fleet-switch.bgOpacity')); if (Number.isFinite(o) && o >= 0.15 && o <= 1) appearance.opacity = o; } catch (e) {}
+    const appearance = { color: '', opacity: 0.9, width: 176, listeners: [] };
+    try { appearance.color = window.localStorage.getItem('dsh-fleet-switch.bgColor') || ''; const o = Number(window.localStorage.getItem('dsh-fleet-switch.bgOpacity')); if (Number.isFinite(o) && o >= 0.15 && o <= 1) appearance.opacity = o; const w = Number(window.localStorage.getItem('dsh-fleet-switch.width')); if (Number.isFinite(w) && w >= 150 && w <= 280) appearance.width = w; } catch (e) {}
     function emitAppearance() { for (const fn of appearance.listeners) { try { fn(); } catch (e) {} } }
     function setAppearance(patch) {
       if ('color' in patch) appearance.color = patch.color || '';
       if ('opacity' in patch) appearance.opacity = Math.min(1, Math.max(0.15, Number(patch.opacity) || 0.9));
-      try { window.localStorage.setItem('dsh-fleet-switch.bgColor', appearance.color); window.localStorage.setItem('dsh-fleet-switch.bgOpacity', String(appearance.opacity)); } catch (e) {}
+      if ('width' in patch) appearance.width = Math.min(280, Math.max(150, Math.round(Number(patch.width) || 176)));
+      try { window.localStorage.setItem('dsh-fleet-switch.bgColor', appearance.color); window.localStorage.setItem('dsh-fleet-switch.bgOpacity', String(appearance.opacity)); window.localStorage.setItem('dsh-fleet-switch.width', String(appearance.width)); } catch (e) {}
       emitAppearance();
     }
     function useAppearance() {
@@ -159,6 +160,10 @@ window.__ModuleLoader__.load({
             h('input', { type: 'color', value: ap.color || '#ffffff', onChange: function (e) { setAppearance({ color: e.target.value }); }, style: { width: 44, height: 28, padding: 0, border: '1px solid var(--dsw-alias-border-l2, #d0d7de)', borderRadius: 4, background: 'transparent' } }),
             h('button', { style: styles.button, onClick: function () { setAppearance({ color: '' }); } }, '跟随主题')),
           h('div', { style: styles.row },
+            h('label', { style: styles.hint }, '展开宽度'),
+            h('input', { type: 'range', min: 150, max: 280, value: Math.round(ap.width || 176), onChange: function (e) { setAppearance({ width: Number(e.target.value) }); }, style: { width: 140 } }),
+            h('span', { style: styles.hint }, String(Math.round(ap.width || 176)) + 'px')),
+          h('div', { style: styles.row },
             h('label', { style: styles.hint }, '透明度'),
             h('input', { type: 'range', min: 15, max: 100, value: Math.round(ap.opacity * 100), onChange: function (e) { setAppearance({ opacity: Number(e.target.value) / 100 }); }, style: { width: 160 } }),
             h('span', { style: styles.hint }, String(Math.round(ap.opacity * 100)) + '%')),
@@ -201,7 +206,7 @@ window.__ModuleLoader__.load({
       const st = React.useState({}); const [statuses, setStatuses] = st;
       const collapsed = view === 'collapsed';
       const hidden = view === 'hidden';
-      const panelW = hidden ? 0 : (collapsed ? 36 : 220);
+      const panelW = hidden ? 0 : (collapsed ? 36 : Math.min(280, Math.max(150, Number(ap.width) || 176)));
       function addOpened(r) {
         if (!r || !r.id) return;
         setOpened(function (list) { if (list.some(function (x) { return x.id === r.id; })) return list; return list.concat([{ id: r.id, origin: r.origin, name: r.name || r.origin }]); });
@@ -216,7 +221,7 @@ window.__ModuleLoader__.load({
         function load() { get('state').then(function (p) { if (!alive) return; const list = p.remotes || []; setRemotes(list); const probes = list.map(function (r) { return get('remote-live?id=' + encodeURIComponent(r.id)).then(function (x) { return { id: r.id, ok: true, payload: x }; }).catch(function () { return { id: r.id, ok: false }; }); }); Promise.all(probes).then(function (rs) { const next = {}; rs.forEach(function (x) { next[x.id] = x; }); if (alive) setStatuses(next); }); }).catch(function () {}); }
         load(); const t = setInterval(load, 10000); return function () { alive = false; clearInterval(t); };
       }, []);
-      const smallBtn = { border: '1px solid var(--dsw-alias-border-l2, #d0d7de)', background: 'var(--dsw-alias-bg-layer-3, #f6f8fa)', color: 'var(--dsw-alias-label-primary, #111)', borderRadius: 6, padding: '2px 6px', fontSize: 12, cursor: 'pointer', lineHeight: '18px' };
+      const smallBtn = { border: '1px solid var(--dsw-alias-border-l2, #d0d7de)', background: 'var(--dsw-alias-bg-layer-3, #f6f8fa)', color: 'var(--dsw-alias-label-primary, #111)', borderRadius: 6, padding: '2px 5px', fontSize: 12, cursor: 'pointer', lineHeight: '18px' };
       const frames = [];
       opened.forEach(function (item) {
         const active = !!(cur.open && cur.remote && cur.remote.id === item.id);
@@ -238,21 +243,21 @@ window.__ModuleLoader__.load({
                 h('button', { style: smallBtn, title: '展开', onClick: function () { setViewPersist('expanded'); } }, '«'),
                 cur.open ? h('button', { style: smallBtn, title: '刷新远程', onClick: refreshCurrent }, '⟳') : null)
             : h('div', null,
-                h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 600, gap: 4 } },
-                  h('span', { style: { whiteSpace: 'nowrap' } }, 'Fleet Switch'),
-                  h('div', { style: { display: 'flex', gap: 4 } },
+                h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 600, gap: 4, minWidth: 0 } },
+                  h('span', { style: { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0, fontSize: 12 } }, 'Fleet Switch'),
+                  h('div', { style: { display: 'flex', gap: 3, flex: '0 0 auto' } },
                     cur.open ? h('button', { style: smallBtn, title: '刷新远程', onClick: refreshCurrent }, '⟳') : null,
                     h('button', { style: smallBtn, title: '折叠', onClick: function () { setViewPersist('collapsed'); } }, '»'),
                     h('button', { style: smallBtn, title: '隐藏侧栏', onClick: function () { setViewPersist('hidden'); } }, '隐藏'))),
                 cur.open && cur.remote ? h('div', { style: { fontSize: 11, fontWeight: 600, color: '#2563eb', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, '当前：' + (cur.remote.name || cur.remote.origin)) : null,
                 h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6, overflowY: 'auto' } },
-                  h('button', { style: { ...styles.button, textAlign: 'left' }, onClick: function () { setCurrent({ open: false, remote: null }); } }, '本机'),
+                  h('button', { style: { ...styles.button, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, onClick: function () { setCurrent({ open: false, remote: null }); } }, '本机'),
                   remotes.map(function (r) {
                     const stt = statuses[r.id];
                     const online = r.online !== false;
                     const busy = stt && stt.ok && stt.payload && stt.payload.busy;
                     const isCur = !!(cur.open && cur.remote && cur.remote.id === r.id);
-                    return h('button', { key: r.id, style: { ...styles.button, textAlign: 'left', borderColor: isCur ? '#1d4ed8' : undefined, background: isCur ? '#2563eb' : undefined, color: isCur ? '#fff' : undefined, fontWeight: isCur ? 600 : undefined }, onClick: function () { addOpened(r); setCurrent({ open: true, remote: r }); }, onMouseEnter: function () { addOpened(r); } },
+                    return h('button', { key: r.id, style: { ...styles.button, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', borderColor: isCur ? '#1d4ed8' : undefined, background: isCur ? '#2563eb' : undefined, color: isCur ? '#fff' : undefined, fontWeight: isCur ? 600 : undefined }, onClick: function () { addOpened(r); setCurrent({ open: true, remote: r }); }, onMouseEnter: function () { addOpened(r); } },
                       h('span', { style: { display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: !online ? '#9ca3af' : busy ? '#eab308' : '#22c55e', marginRight: 6 } }),
                       (r.name || r.origin) + (isCur ? ' · 当前' : ''), busy ? ' · 运行中' : (online ? ' · 空闲' : ' · 离线'));
                   })))
