@@ -51,8 +51,9 @@ Local development install from a checkout: run `dsh plugin --profile web add lin
 
 ## Security model
 
-- Management POST APIs require loopback + same-origin.
-- Local read APIs accept loopback requests only.
+- All plugin routes require DSH web login authentication (the same session cookie as the web UI) and are served behind DSH's own webserver authentication.
+- Management POST APIs additionally require a same-origin `Origin`/`Host` match. There is no loopback-only restriction, so management works when `dsh web` is bound to a LAN address (e.g. `--host 192.168.1.44`).
+- Local read APIs require the DSH login session as well.
 - Remote session tokens stay on the host (DSH_HOME/dsh-fleet-switch.json, mode 0600) and are sent as Authorization Bearer or used server-side for the token login; they are never exposed to the browser or placed in query strings except the one-time server-side login to the remote.
 - External read endpoints require the configured serveToken; serving is disabled when no token is set.
 - Only http/https origins are accepted; TLS verification is on by default (opt-out per remote).
@@ -68,6 +69,7 @@ Local development install from a checkout: run `dsh plugin --profile web add lin
 - 当 DSH 页面本身被嵌在 iframe 里（如作为远程界面被另一个 Fleet Switch 打开）时，该页面的 Fleet Switch 侧栏会自动隐藏，避免出现两份并排的侧栏。
 - 性能：插件启动/添加远程时预登录远程会话 Cookie；打开过的远程 iframe 在切回本机后保持挂载（隐藏），重新切换秒开；鼠标移到远程按钮时提前加载；远程状态探测结果缓存 15 秒。
 - 远程会话读取/重启等增强能力仍需要远程也安装本插件并配置共享令牌。
+- 管理接口不再限制只能本机回环访问：DSH 绑定局域网地址（如 --host 192.168.1.44）时，只要浏览器通过 DSH 登录，检查更新/立即更新/添加远程等管理操作都能正常使用；POST 仍要求同源（Origin 与 Host 一致）。
 - 侧栏外观可在“设置 → Fleet Switch → 侧栏外观”里调整：默认跟随 DSH 浅色/深色主题半透明显示（带背景模糊），也可自定义背景颜色和透明度。
 - 插件更新：设置页“插件更新”支持检查 GitHub 最新版本、一键更新（git checkout 自动 pull，否则下载 release 包覆盖），并可勾选“自动更新”（启动后自动检查并更新，重启 dsh web 生效）。
 
