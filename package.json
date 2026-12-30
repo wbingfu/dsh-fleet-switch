@@ -1,0 +1,65 @@
+{
+  "name": "dsh-fleet-switch",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Fleet Switch - connect multiple DeepSeek Harness devices, monitor live activity, and switch between embedded Web UIs.",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./client/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "lib",
+    "client",
+    "cordis.patch.yml",
+    "locale",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": []
+    }
+  },
+  "engines": {
+    "dsh": ">=0.4.0-rc.2 <0.5.0-0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    }
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/wbingfu/dsh-fleet-switch",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wbingfu/dsh-fleet-switch.git"
+  },
+  "bugs": {
+    "url": "https://github.com/wbingfu/dsh-fleet-switch/issues"
+  },
+  "keywords": [
+    "deepseek",
+    "harness",
+    "dsh",
+    "dsh-plugin",
+    "fleet",
+    "remote",
+    "sessions",
+    "switch"
+  ]
+}
