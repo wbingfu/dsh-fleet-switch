@@ -6,7 +6,7 @@ Connect multiple DeepSeek Harness (DSH) instances and switch between them from o
 
 - Register remote DSH instances (http://host:port), probe online status and latency.
 - Right-side Fleet Switch dock with live busy/idle/offline indicators, a **collapse button** (`»`/`«`, 36px rail), and a **hide button** (`隐藏`) that removes the dock completely and leaves only a thin vertical `Fleet Switch` restore tab.
-- **Collapsed device buttons**: when collapsed, the 36px rail lists `本机` and each remote device with the first one or two characters of its name (for example `vps` -> `vp`, `小浣熊` -> `小浣`), with the current device highlighted in blue. Click/tap a button to switch directly without expanding. Hovering shows the full name and status. On narrow screens (< 720px, e.g. phones) the dock starts collapsed by default.
+- **Collapsed device buttons**: when collapsed, the 36px rail lists `本机` and each remote device with the first one or two characters of its name (for example `vps` -> `vp`, `小浣熊` -> `小浣`), with the current device highlighted in blue. Click/tap a button to switch directly without expanding. Hovering shows the full name and status. On narrow screens (< 720px, e.g. phones) the dock starts collapsed by default and both the collapsed and expanded dock are rendered as compact floating panels below the top bar (auto height, capped, scrollable), so they never cover the composer or the send button; the expanded panel auto-collapses after selecting a device.
 - When a DSH Web UI is running embedded in an iframe (for example inside another Fleet Switch instance), its own Fleet Switch dock is hidden automatically so two docks never stack side by side.
 - **Appearance**: dock width (default 176px, slider 150–280px), background color and opacity are configurable in Settings -> Fleet Switch (follows the DSH light/dark theme by default with a translucent blur; optional custom color via color picker and opacity slider).
 - **Plugin update**: Settings -> Fleet Switch -> 插件更新 can check GitHub releases (`wbingfu/dsh-fleet-switch`), show whether a newer version exists, and apply it with one click (git pull in a checkout, otherwise release tarball). Optional startup auto-update is available. After applying an update the plugin hot-reloads itself in-process (clears the loader ESM cache, disposes and recreates its loader fiber) and refreshes the client module rev, so no DSH restart is normally required; refresh the page if the UI does not update automatically. A manual `热重载` button is also provided, and if hot reload is unavailable the message falls back to asking for a restart.
@@ -73,7 +73,7 @@ A lightweight Android WebView client is included in [`android/`](android/README.
 - 本地装本插件即可：把远程 DSH 的地址和会话令牌填进来，插件通过本地同源代理直接内嵌远程原版界面，**远程不用装插件、不用额外配置**。
 - 同源代理会去掉禁止 iframe 的响应头并代为携带远程登录 Cookie，解决 `X-Frame-Options` 与跨站 Cookie 导致的白屏/无法登录问题。
 - 侧边栏右上角 `»` 折叠为 36px 窄条，`«` 展开；`隐藏` 可完全隐藏侧栏，只留右侧边缘的 `Fleet Switch` 小标签可点击恢复；`⟳` 刷新远程界面。
-- 折叠后窄条会显示 `本机` 和各远程设备名称的前一个字/前两个字（如 `vps` → `vp`、`小浣熊` → `小浣`），当前设备蓝色高亮，点击即可直接切换，鼠标悬停显示完整名称和状态；窄屏（<720px，如手机）默认自动折叠。
+- 折叠后窄条会显示 `本机` 和各远程设备名称的前一个字/前两个字（如 `vps` → `vp`、`小浣熊` → `小浣`），当前设备蓝色高亮，点击即可直接切换，鼠标悬停显示完整名称和状态；窄屏（<720px，如手机）默认自动折叠，且折叠/展开面板都改为顶部栏下方的自适应高度悬浮面板（限高可滚动），不会遮住输入框和发送按钮；展开面板选择设备后自动折叠。
 - 当 DSH 页面本身被嵌在 iframe 里（如作为远程界面被另一个 Fleet Switch 打开）时，该页面的 Fleet Switch 侧栏会自动隐藏，避免出现两份并排的侧栏。
 - 当前设备提示：打开远程界面后顶部会显示一条蓝色提示条（`当前设备：名称 · 地址` + `返回本机`按钮），侧栏中当前设备按钮蓝色高亮并标注「当前」，侧栏标题下也显示「当前：名称」。
 - 性能：插件启动/添加远程时预登录远程会话 Cookie；打开过的远程 iframe 在切回本机后保持挂载（隐藏），重新切换秒开；鼠标移到远程按钮时提前加载；远程状态探测结果缓存 15 秒。
@@ -86,7 +86,7 @@ A lightweight Android WebView client is included in [`android/`](android/README.
 
 ## 安卓客户端
 
-仓库内附带轻量 Android WebView 客户端（源码见 [`android/`](android/README.md)）：打开即显示与 `http://192.168.2.67:3080` 相同的 DSH 界面，自动保存登录 Cookie、可预填登录令牌、支持文件上传、顶部有后退/刷新/设置，手机窄屏默认折叠 Fleet Switch 侧栏。v0.4.3 的 [GitHub Release](https://github.com/wbingfu/dsh-fleet-switch/releases/tag/v0.4.3) 附有已签名调试 APK（`dsh-fleet-android-0.4.3.apk`），也可在 `android/` 目录执行 `./build-apk.sh` 自行构建。
+仓库内附带轻量 Android WebView 客户端（源码见 [`android/`](android/README.md)）：打开即显示与 `http://192.168.2.67:3080` 相同的 DSH 界面，自动保存登录 Cookie、可预填登录令牌、支持文件上传、顶部有后退/刷新/设置，手机窄屏默认折叠 Fleet Switch 侧栏（v0.4.4 起为右上角悬浮小面板，不遮挡发送按钮）。v0.4.3 的 [GitHub Release](https://github.com/wbingfu/dsh-fleet-switch/releases/tag/v0.4.3) 附有已签名调试 APK（`dsh-fleet-android-0.4.3.apk`），也可在 `android/` 目录执行 `./build-apk.sh` 自行构建。侧栏布局修复随 DSH 插件 v0.4.4 下发，已有 APK 无需重装，刷新页面或重开 App 即可。
 
 ## Compatibility
 

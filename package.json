@@ -1,6 +1,6 @@
 {
   "name": "dsh-fleet-switch",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "private": false,
   "description": "Fleet Switch - connect multiple DeepSeek Harness devices, monitor live activity, and switch between embedded Web UIs.",
   "type": "module",

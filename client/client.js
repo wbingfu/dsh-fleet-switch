@@ -200,6 +200,8 @@ window.__ModuleLoader__.load({
           return window.innerWidth < 720 ? 'collapsed' : 'expanded';
         } catch (e) { return 'expanded'; }
       });
+      const [narrow, setNarrow] = React.useState(function () { try { return window.innerWidth < 720; } catch (e) { return false; } });
+      React.useEffect(function () { function onResize() { try { setNarrow(window.innerWidth < 720); } catch (e) {} } window.addEventListener('resize', onResize); return function () { window.removeEventListener('resize', onResize); }; }, []);
       const proxyMode = (function () { try { return window.localStorage.getItem('dsh-fleet-switch.proxyMode') !== '0'; } catch (e) { return true; } })();
       const ap = useAppearance();
       const bg = dockBackground(ap);
@@ -229,7 +231,7 @@ window.__ModuleLoader__.load({
         function load() { get('state').then(function (p) { if (!alive) return; const list = p.remotes || []; setRemotes(list); const probes = list.map(function (r) { return get('remote-live?id=' + encodeURIComponent(r.id)).then(function (x) { return { id: r.id, ok: true, payload: x }; }).catch(function () { return { id: r.id, ok: false }; }); }); Promise.all(probes).then(function (rs) { const next = {}; rs.forEach(function (x) { next[x.id] = x; }); if (alive) setStatuses(next); }); }).catch(function () {}); }
         load(); const t = setInterval(load, 10000); return function () { alive = false; clearInterval(t); };
       }, []);
-      const smallBtn = { border: '1px solid var(--dsw-alias-border-l2, #d0d7de)', background: 'var(--dsw-alias-bg-layer-3, #f6f8fa)', color: 'var(--dsw-alias-label-primary, #111)', borderRadius: 6, padding: '2px 5px', fontSize: 12, cursor: 'pointer', lineHeight: '18px' };
+      const smallBtn = { border: '1px solid var(--dsw-alias-border-l2, #d0d7de)', background: 'var(--dsw-alias-bg-layer-3, #f6f8fa)', color: 'var(--dsw-alias-label-primary, #111)', borderRadius: 6, padding: '2px 5px', fontSize: 12, cursor: 'pointer', lineHeight: '18px', flexShrink: 0 };
       const frames = [];
       opened.forEach(function (item) {
         const active = !!(cur.open && cur.remote && cur.remote.id === item.id);
@@ -244,10 +246,14 @@ window.__ModuleLoader__.load({
             h('span', { style: { opacity: 0.8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, cur.remote.origin)),
           h('button', { onClick: function () { setCurrent({ open: false, remote: null }); }, style: { border: '1px solid rgba(255,255,255,.55)', background: 'rgba(255,255,255,.16)', color: '#fff', borderRadius: 6, padding: '2px 8px', fontSize: 12, lineHeight: '18px', cursor: 'pointer', whiteSpace: 'nowrap', flex: '0 0 auto' } }, '返回本机')));
       }
+      const dockStyle = { position: 'fixed', top: 0, right: 0, width: panelW, height: '100vh', zIndex: 10, background: bg, backdropFilter: 'blur(14px) saturate(1.15)', WebkitBackdropFilter: 'blur(14px) saturate(1.15)', color: 'var(--dsw-alias-label-primary, #0f1115)', borderLeft: '1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12))', boxShadow: '-8px 0 24px rgba(0,0,0,0.08)', display: 'flex', flexDirection: 'column', padding: collapsed ? 3 : 8, gap: 8, boxSizing: 'border-box', transition: 'width .15s' };
+      if (narrow) {
+        Object.assign(dockStyle, { top: 56, height: 'auto', maxHeight: collapsed ? '40vh' : '35vh', borderTop: '1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12))', borderBottom: '1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12))', borderRight: 0, borderRadius: '10px 0 0 10px', boxShadow: '-4px 0 14px rgba(0,0,0,0.12)', overflowY: 'auto', overscrollBehavior: 'contain' });
+      }
       if (!hidden) {
-        frames.push(h('div', { key: 'dock', style: { position: 'fixed', top: 0, right: 0, width: panelW, height: '100vh', zIndex: 10, background: bg, backdropFilter: 'blur(14px) saturate(1.15)', WebkitBackdropFilter: 'blur(14px) saturate(1.15)', color: 'var(--dsw-alias-label-primary, #0f1115)', borderLeft: '1px solid var(--dsw-alias-border-l2, rgba(0,0,0,.12))', boxShadow: '-8px 0 24px rgba(0,0,0,0.08)', display: 'flex', flexDirection: 'column', padding: collapsed ? 3 : 8, gap: 8, boxSizing: 'border-box', transition: 'width .15s' } },
+        frames.push(h('div', { key: 'dock', style: dockStyle },
           collapsed
-            ? h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, flex: '1 1 auto', minHeight: 0, overflowY: 'auto' } },
+            ? h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, flex: narrow ? '0 0 auto' : '1 1 auto', minHeight: 0, overflowY: narrow ? 'visible' : 'auto' } },
                 h('button', { style: smallBtn, title: '展开', onClick: function () { setViewPersist('expanded'); } }, '«'),
                 cur.open ? h('button', { style: smallBtn, title: '刷新远程', onClick: refreshCurrent }, '⟳') : null,
                 h('button', { title: '本机' + (!cur.open ? ' · 当前' : ''), style: { ...smallBtn, width: '100%', padding: '3px 0', fontSize: 11, fontWeight: !cur.open ? 700 : 400, background: !cur.open ? '#2563eb' : undefined, color: !cur.open ? '#fff' : undefined }, onClick: function () { setCurrent({ open: false, remote: null }); } }, '本机'),
@@ -268,19 +274,19 @@ window.__ModuleLoader__.load({
                     h('button', { style: smallBtn, title: '隐藏侧栏', onClick: function () { setViewPersist('hidden'); } }, '隐藏'))),
                 cur.open && cur.remote ? h('div', { style: { fontSize: 11, fontWeight: 600, color: '#2563eb', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, '当前：' + (cur.remote.name || cur.remote.origin)) : null,
                 h('div', { style: { display: 'flex', flexDirection: 'column', gap: 6, overflowY: 'auto' } },
-                  h('button', { style: { ...styles.button, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, onClick: function () { setCurrent({ open: false, remote: null }); } }, '本机'),
+                  h('button', { style: { ...styles.button, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, onClick: function () { setCurrent({ open: false, remote: null }); if (narrow) setViewPersist('collapsed'); } }, '本机'),
                   remotes.map(function (r) {
                     const stt = statuses[r.id];
                     const online = r.online !== false;
                     const busy = stt && stt.ok && stt.payload && stt.payload.busy;
                     const isCur = !!(cur.open && cur.remote && cur.remote.id === r.id);
-                    return h('button', { key: r.id, style: { ...styles.button, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', borderColor: isCur ? '#1d4ed8' : undefined, background: isCur ? '#2563eb' : undefined, color: isCur ? '#fff' : undefined, fontWeight: isCur ? 600 : undefined }, onClick: function () { addOpened(r); setCurrent({ open: true, remote: r }); }, onMouseEnter: function () { addOpened(r); } },
+                    return h('button', { key: r.id, style: { ...styles.button, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', borderColor: isCur ? '#1d4ed8' : undefined, background: isCur ? '#2563eb' : undefined, color: isCur ? '#fff' : undefined, fontWeight: isCur ? 600 : undefined }, onClick: function () { addOpened(r); setCurrent({ open: true, remote: r }); if (narrow) setViewPersist('collapsed'); }, onMouseEnter: function () { addOpened(r); } },
                       h('span', { style: { display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: !online ? '#9ca3af' : busy ? '#eab308' : '#22c55e', marginRight: 6 } }),
                       (r.name || r.origin) + (isCur ? ' · 当前' : ''), busy ? ' · 运行中' : (online ? ' · 空闲' : ' · 离线'));
                   })))
         ));
       } else {
-        frames.push(h('button', { key: 'show', title: '显示 Fleet Switch 侧栏', onClick: function () { setViewPersist('expanded'); }, style: { position: 'fixed', right: 0, top: '40%', zIndex: 20, writingMode: 'vertical-rl', background: bg, backdropFilter: 'blur(14px) saturate(1.15)', WebkitBackdropFilter: 'blur(14px) saturate(1.15)', color: 'var(--dsw-alias-label-primary, #0f1115)', border: '1px solid var(--dsw-alias-border-l2, #d0d7de)', borderRight: 0, borderRadius: '8px 0 0 8px', padding: '10px 4px', fontSize: 11, letterSpacing: 1, cursor: 'pointer' } }, 'Fleet Switch'));
+        frames.push(h('button', { key: 'show', title: '显示 Fleet Switch 侧栏', onClick: function () { setViewPersist(narrow ? 'collapsed' : 'expanded'); }, style: { position: 'fixed', right: 0, top: '40%', zIndex: 20, writingMode: 'vertical-rl', background: bg, backdropFilter: 'blur(14px) saturate(1.15)', WebkitBackdropFilter: 'blur(14px) saturate(1.15)', color: 'var(--dsw-alias-label-primary, #0f1115)', border: '1px solid var(--dsw-alias-border-l2, #d0d7de)', borderRight: 0, borderRadius: '8px 0 0 8px', padding: '10px 4px', fontSize: 11, letterSpacing: 1, cursor: 'pointer' } }, 'Fleet Switch'));
       }
       return h('div', null, frames);
     }
